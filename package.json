@@ -1,0 +1,22 @@
+{
+  "name": "sellora-ai",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "predev": "powershell -ExecutionPolicy Bypass -File scripts/clear-dev-ports.ps1",
+    "build": "npm run build --workspaces",
+    "dev": "concurrently -n backend,admin,bot -c blue,green,magenta \"cmd /c npm run dev --workspace @sellora/backend\" \"cmd /c npm run dev --workspace @sellora/admin\" \"cmd /c npm run dev --workspace @sellora/bot\"",
+    "lint": "npm run lint --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

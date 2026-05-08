@@ -1,0 +1,28 @@
+import { z } from "zod";
+
+export const businessProfileSchema = z.object({
+  businessName: z.string().min(1),
+  businessCategory: z.string().min(1),
+  phone: z.string().optional(),
+  address: z.string().optional(),
+  workingHours: z.string().optional(),
+  deliveryInfo: z.string().optional(),
+  paymentInfo: z.string().optional(),
+  guaranteeInfo: z.string().optional(),
+  returnPolicy: z.string().optional(),
+  location: z.string().optional(),
+  salesTone: z.string().optional(),
+  discounts: z.string().optional(),
+  deliveryEnabled: z.boolean().default(true),
+  pickupEnabled: z.boolean().default(true),
+  storeAddress: z.string().optional(),
+  storeLocationLat: z.number().optional(),
+  storeLocationLng: z.number().optional(),
+  deliveryZones: z.array(z.string()).default([]),
+  baseDeliveryFee: z.number().nonnegative().default(0),
+  freeDeliveryThreshold: z.number().nonnegative().optional(),
+  estimatedDeliveryTime: z.string().optional(),
+  pickupPreparationTime: z.string().optional(),
+  telegramBotToken: z.string().optional(),
+  welcomeMessage: z.string().optional(),
+});

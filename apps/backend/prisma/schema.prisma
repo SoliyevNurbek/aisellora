@@ -1,0 +1,286 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum StockStatus {
+  in_stock
+  low_stock
+  out_of_stock
+}
+
+enum LeadStatus {
+  cold
+  warm
+  hot
+  ordered
+}
+
+enum SellerRole {
+  ADMIN
+  SELLER
+}
+
+enum DeliveryType {
+  pickup
+  delivery
+}
+
+enum OrderStatus {
+  new
+  confirmed
+  preparing
+  delivering
+  ready_for_pickup
+  completed
+  cancelled
+}
+
+model Seller {
+  id             String           @id @default(cuid())
+  firstName      String?
+  lastName       String?
+  phone          String?
+  email          String           @unique
+  passwordHash   String
+  role           SellerRole       @default(SELLER)
+  mustChangePassword Boolean      @default(false)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  businessProfile BusinessProfile?
+  products       Product[]
+  faqs           FAQ[]
+  customers      Customer[]
+  conversations  Conversation[]
+  leads          Lead[]
+  orders         Order[]
+  botConfig      BotConfig?
+  orderDrafts    OrderDraft[]
+  auditLogs      AuditLog[]
+
+  @@index([role])
+}
+
+model BusinessProfile {
+  id              String   @id @default(cuid())
+  sellerId        String   @unique
+  businessName    String
+  businessCategory String
+  phone           String?
+  address         String?
+  workingHours    String?
+  deliveryInfo    String?
+  paymentInfo     String?
+  guaranteeInfo   String?
+  returnPolicy    String?
+  location        String?
+  salesTone       String   @default("friendly, concise, sales-focused")
+  discounts       String?
+  deliveryEnabled Boolean  @default(true)
+  pickupEnabled   Boolean  @default(true)
+  storeAddress    String?
+  storeLocationLat Decimal? @db.Decimal(9, 6)
+  storeLocationLng Decimal? @db.Decimal(9, 6)
+  deliveryZones   String[]
+  baseDeliveryFee Decimal  @default(0) @db.Decimal(10, 2)
+  freeDeliveryThreshold Decimal? @db.Decimal(10, 2)
+  estimatedDeliveryTime String?
+  pickupPreparationTime String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  seller          Seller   @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+}
+
+model Product {
+  id          String      @id @default(cuid())
+  sellerId    String
+  name        String
+  category    String
+  brand       String?
+  color       String?
+  size        String?
+  price       Decimal     @db.Decimal(10, 2)
+  description String
+  benefit     String?
+  sellingPoints String[]
+  attributes  Json?
+  stockStatus StockStatus
+  imageUrl    String?
+  tags        String[]
+  bestseller  Boolean     @default(false)
+  discount    Boolean     @default(false)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  seller      Seller      @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+
+  @@index([sellerId, createdAt])
+}
+
+model FAQ {
+  id        String   @id @default(cuid())
+  sellerId  String
+  question  String
+  answer    String
+  category  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  seller    Seller   @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+
+  @@index([sellerId, createdAt])
+}
+
+model Customer {
+  id               String         @id @default(cuid())
+  sellerId         String
+  telegramUserId   String
+  firstName        String?
+  lastName         String?
+  username         String?
+  phone            String?
+  location         String?
+  interestCategory String?
+  orderIntent      Boolean        @default(false)
+  lastMessageAt    DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  seller           Seller         @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  conversations    Conversation[]
+  lead             Lead?
+  orders           Order[]
+  orderDraft       OrderDraft?
+
+  @@unique([sellerId, telegramUserId])
+  @@index([sellerId, createdAt])
+  @@index([telegramUserId, createdAt])
+}
+
+model Conversation {
+  id          String    @id @default(cuid())
+  sellerId    String
+  customerId  String
+  summary     String?
+  lastMessage String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  seller      Seller    @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  customer    Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  messages    Message[]
+
+  @@index([sellerId, updatedAt])
+  @@index([customerId, updatedAt])
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  role           String
+  content        String
+  metadata       Json?
+  createdAt      DateTime     @default(now())
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+}
+
+model Lead {
+  id               String     @id @default(cuid())
+  sellerId         String
+  customerId       String     @unique
+  score            Int        @default(0)
+  status           LeadStatus @default(cold)
+  intent           String     @default("unknown")
+  summary          String?
+  lastMessage      String?
+  interestCategory String?
+  orderIntent      Boolean    @default(false)
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+  seller           Seller     @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  customer         Customer   @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([sellerId, updatedAt])
+}
+
+model Order {
+  id          String   @id @default(cuid())
+  sellerId    String
+  customerId  String
+  products    Json
+  deliveryType DeliveryType
+  customerAddress String?
+  customerLocationLat Decimal? @db.Decimal(9, 6)
+  customerLocationLng Decimal? @db.Decimal(9, 6)
+  deliveryFee Decimal @default(0) @db.Decimal(10, 2)
+  estimatedDeliveryTime String?
+  pickupTime String?
+  subtotal Decimal @default(0) @db.Decimal(10, 2)
+  totalPrice Decimal @default(0) @db.Decimal(10, 2)
+  status      OrderStatus @default(new)
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  seller      Seller   @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  customer    Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([sellerId, createdAt])
+  @@index([customerId, createdAt])
+  @@index([status, createdAt])
+}
+
+model OrderDraft {
+  id          String   @id @default(cuid())
+  sellerId    String
+  customerId  String   @unique
+  language    String   @default("uz")
+  productNames String[]
+  subtotal    Decimal? @db.Decimal(10, 2)
+  deliveryType DeliveryType?
+  customerAddress String?
+  customerLocationLat Decimal? @db.Decimal(9, 6)
+  customerLocationLng Decimal? @db.Decimal(9, 6)
+  deliveryFee Decimal? @db.Decimal(10, 2)
+  estimatedDeliveryTime String?
+  pickupTime String?
+  currentStep String
+  stateExpiresAt DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  seller      Seller   @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  customer    Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([sellerId, updatedAt])
+  @@index([stateExpiresAt])
+}
+
+model BotConfig {
+  id             String   @id @default(cuid())
+  sellerId       String   @unique
+  telegramBotToken String?
+  welcomeMessage String?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  seller         Seller   @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  actorUserId String?
+  actorEmail  String?
+  actorRole   SellerRole?
+  action      String
+  targetType  String
+  targetId    String?
+  sellerId    String?
+  metadata    Json?
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime @default(now())
+  actor       Seller?  @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([actorUserId, createdAt])
+  @@index([sellerId, createdAt])
+  @@index([action, createdAt])
+}
